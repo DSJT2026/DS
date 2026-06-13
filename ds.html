@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>鼎晟集团 · 园区运营系统（分类录入+热水电价+隐患明细）</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0a0f1e 0%, #0c1222 100%);
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            padding: 24px;
+            color: #eef2ff;
+        }
+        .app-container { max-width: 1600px; margin: 0 auto; }
+        .tabs {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 28px;
+            border-bottom: 1px solid #2d3a5e;
+            padding-bottom: 8px;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            background: transparent;
+            border: none;
+            font-size: 18px;
+            font-weight: 600;
+            padding: 10px 24px;
+            cursor: pointer;
+            color: #94a3b8;
+            border-radius: 40px;
+            transition: 0.2s;
+        }
+        .tab-btn.active {
+            background: #1e293b;
+            color: #3b82f6;
+            box-shadow: 0 2px 8px rgba(59,130,246,0.3);
+        }
+        .tab-content { display: none; animation: fadeIn 0.2s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px);} to { opacity: 1; transform: translateY(0);} }
+        .card {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(2px);
+            border-radius: 32px;
+            border: 1px solid rgba(59,130,246,0.25);
+            padding: 20px 24px;
+            margin-bottom: 24px;
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            border-left: 4px solid #3b82f6;
+            padding-left: 16px;
+        }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-bottom: 32px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px; }
+        .kpi-row { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 0; flex-wrap: wrap; }
+        .kpi-value { font-size: 28px; font-weight: 700; color: #f1f5f9; }
+        .progress-bar { background: #1e293b; border-radius: 20px; height: 8px; overflow: hidden; margin: 12px 0; }
+        .progress-fill { background: #3b82f6; height: 100%; border-radius: 20px; }
+        .badge { background: #1e293b; padding: 4px 12px; border-radius: 40px; font-size: 12px; font-weight: 500; }
+        .chart-container { height: 280px; width: 100%; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        hr { border-color: #2d3a5e; margin: 12px 0; }
+        /* 分类表单样式 */
+        .form-section {
+            background: #0f172ad9;
+            border-radius: 24px;
+            margin-bottom: 20px;
+            border: 1px solid #2d3a5e;
+            overflow: hidden;
+        }
+        .form-section-header {
+            background: #1e293b;
+            padding: 14px 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+        }
+        .form-section-body { padding: 20px; display: none; }
+        .form-section.open .form-section-body { display: block; }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 16px;
+        }
+        .form-field { background: #0f172a; border-radius: 20px; padding: 12px 16px; border: 1px solid #334155; }
+        .form-field label { display: block; font-size: 13px; color: #9ca3af; margin-bottom: 6px; }
+        .form-field input, .form-field select { width: 100%; background: #1e293b; border: 1px solid #334155; padding: 8px 12px; border-radius: 28px; color: white; font-size: 14px; outline: none; }
+        .issues-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        .issues-table th, .issues-table td { padding: 8px; text-align: left; border-bottom: 1px solid #334155; font-size: 13px; }
+        .issues-table th { color: #94a3b8; }
+        button.small { padding: 4px 12px; font-size: 12px; }
+        .month-selector { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+        button { background: #3b82f6; border: none; padding: 8px 20px; border-radius: 40px; color: white; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        button.secondary { background: #334155; }
+        button.danger { background: #dc2626; }
+        button.success { background: #10b981; }
+        button.warning { background: #f59e0b; }
+        button:hover { transform: scale(0.97); opacity: 0.9; }
+        .month-calendar { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-top: 20px; }
+        .month-card { background: #0f172a; border-radius: 20px; padding: 12px; text-align: center; border: 1px solid #334155; transition: 0.2s; }
+        .info-hint { font-size: 12px; color: #6b7280; margin-top: 8px; }
+        @media (max-width: 1000px) { .grid-4 { grid-template-columns: 1fr 1fr; } .grid-2 { grid-template-columns: 1fr; } }
+        @media (max-width: 700px) { .grid-4 { grid-template-columns: 1fr; } body { padding: 16px; } }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="dashboard">📊 运营看板（指标自动生成）</button>
+        <button class="tab-btn" data-tab="backend">🗄️ 数据后台 · 分类录入</button>
+        <button class="tab-btn" data-tab="calendar">📅 全年分月总览 & 下载</button>
+    </div>
+
+    <!-- 运营看板 -->
+    <div id="dashboardTab" class="tab-content active">
+        <div class="card" style="margin-bottom: 24px;">
+            <div class="flex-between">
+                <div><h1 id="parkNameDisplay">鼎晟·智造产业园</h1><p id="monthDisplay" class="badge" style="margin-top: 8px;">2026年5月数据</p></div>
+                <div id="ratingBadge" class="badge" style="background:#3b82f6;">A类</div>
+            </div>
+        </div>
+        <div class="grid-4">
+            <div class="card"><div class="card-header"><i class="fas fa-chart-simple"></i><h3>去化 · 出租率</h3></div>
+                <div class="kpi-row"><span>出租率</span><span class="kpi-value" id="rentalRateValue">--</span></div><div class="progress-bar"><div class="progress-fill" id="rentalFill"></div></div>
+                <div class="kpi-row"><span>空置面积</span><span id="vacantAreaValue">--</span></div><div class="kpi-row"><span>新签面积</span><span id="newLeaseValue">--</span></div>
+                <div class="kpi-row"><span>退租面积</span><span id="turnoverValue">--</span></div><div class="info-hint">出租率 = 已租/可租总面积</div></div>
+            <div class="card"><div class="card-header"><i class="fas fa-coins"></i><h3>回款 · 现金流</h3></div>
+                <div class="kpi-row"><span>回款率</span><span class="kpi-value" id="collectionRateValue">--</span></div><div class="progress-bar"><div class="progress-fill" id="collectionFill" style="background:#f59e0b;"></div></div>
+                <div class="kpi-row"><span>应收合计</span><span id="receivableValue">--</span></div><div class="kpi-row"><span>实收合计</span><span id="collectedValue">--</span></div>
+                <div class="kpi-row"><span>欠款总额</span><span id="debtValue">--</span></div><div class="kpi-row"><span>超2月欠款</span><span id="overdueValue">--</span></div></div>
+            <div class="card"><div class="card-header"><i class="fas fa-bolt"></i><h3>水电 · 能耗管控</h3></div>
+                <div class="kpi-row"><span>电损耗率</span><span id="elecLossValue">--</span></div><div class="progress-bar"><div class="progress-fill" id="elecLossFill" style="background:#10b981;"></div></div>
+                <div class="kpi-row"><span>水损耗率</span><span id="waterLossValue">--</span></div>
+                <div class="kpi-row"><span>热水损耗率</span><span id="hotWaterLossValue">--</span></div>
+                <div class="kpi-row flex-between"><span>变压器负载率</span><span id="loadRateValue">--</span></div>
+                <div class="kpi-row flex-between"><span>电价毛利(元/度)</span><span id="elecProfitValue">--</span></div>
+                <div class="info-hint">售电单价-买入单价</div></div>
+            <div class="card"><div class="card-header"><i class="fas fa-shield-haltered"></i><h3>安全 · 巡检整改</h3></div>
+                <div class="kpi-row"><span>未闭环隐患</span><span id="openIssuesValue">--</span></div>
+                <div class="kpi-row"><span>整改率</span><span id="correctRateValue">--</span></div>
+                <div class="progress-bar"><div class="progress-fill" id="correctFill" style="background:#ec489a;"></div></div>
+                <div id="issuePreview" style="margin-top:12px; font-size:13px; max-height:150px; overflow-y:auto;"></div>
+            </div>
+        </div>
+        <div class="grid-2">
+            <div class="card"><div class="card-header"><i class="fas fa-chart-pie"></i><h3>运营健康度雷达图</h3></div><div id="radarChart" class="chart-container"></div></div>
+            <div class="card"><div class="card-header"><i class="fas fa-chart-line"></i><h3>项目分级 & 现金流</h3></div>
+                <div class="flex-between"><span>净现金流（本月）</span><span id="netCash" style="font-size:26px; font-weight:bold; color:#34d399;">--</span></div>
+                <div class="flex-between" style="margin:12px 0;"><span>分级判定</span><span id="projectGrade" class="badge">--</span></div><hr />
+                <div class="flex-between"><span>出租率达标(≥90%)</span><span id="rentalStatus">--</span></div>
+                <div class="flex-between"><span>回款率达标(≥95%)</span><span id="collectionStatus">--</span></div>
+                <div class="flex-between"><span>整改率达标(100%)</span><span id="correctStatus">--</span></div>
+                <div class="flex-between" style="margin-top:16px;"><span>⚡ 管理建议</span><span id="actionAdvice" style="color:#facc15;">--</span></div></div>
+        </div>
+    </div>
+
+    <!-- 数据后台（分类录入） -->
+    <div id="backendTab" class="tab-content">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-database"></i><h3>原始数据采集 · 分类录入</h3></div>
+            <div class="month-selector">
+                <label>选择月份：</label><input type="month" id="monthPicker" value="2026-05" style="background:#1e293b; border:1px solid #3b82f6; padding:8px 16px; border-radius:32px; color:white;">
+                <button id="loadMonthBtn">📂 加载该月数据</button><button id="saveMonthBtn" class="success">💾 保存至该月</button>
+                <button id="deleteMonthBtn" class="danger">🗑️ 删除该月数据</button>
+            </div>
+            <div id="categoryForms"></div>
+        </div>
+    </div>
+
+    <!-- 全年分月总览 -->
+    <div id="calendarTab" class="tab-content">
+        <div class="card">
+            <div class="card-header"><i class="fas fa-calendar-alt"></i><h3>全年分月数据总览</h3></div>
+            <div id="monthCalendarContainer" class="month-calendar"></div>
+            <div class="flex-between" style="margin-top:20px;">
+                <button id="downloadAllCSV" class="success"><i class="fas fa-file-csv"></i> 导出全部CSV</button>
+                <button id="downloadAllJSON" class="primary"><i class="fas fa-code"></i> 导出全部JSON</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- 增强的数据模型（含热水、电价、隐患明细）----------
+    const defaultRawData = {
+        parkName: "鼎晟·智造产业园",
+        // 去化
+        totalRentableArea: 12000, rentedArea: 10380, newLeaseArea: 620, turnoverArea: 210,
+        // 回款
+        receivableTotal: 186420, collectedTotal: 172200, overdueOver2Months: 5600,
+        // 水电 + 热水 + 电价
+        totalElecKwh: 87200, subElecKwh: 82142,
+        totalWaterTon: 1280, subWaterTon: 1226,
+        totalHotWaterTon: 450, subHotWaterTon: 428,   // 热水
+        sellElecPrice: 0.85,      // 园区售电单价 元/度
+        buyElecPrice: 0.62,       // 买入电价 元/度
+        transformerCapacity: 800, maxDemand: 496,
+        // 安全
+        totalIssues: 20, rectifiedIssues: 17, openIssues: 3,
+        // 隐患明细列表 (id, description, type, deadline, status)
+        issuesList: [
+            { id: "i1", description: "C栋消防通道堆放杂物", type: "消防", deadline: "2026-05-20", status: "open" },
+            { id: "i2", description: "2号电梯年检标签过期", type: "电梯", deadline: "2026-05-25", status: "open" },
+            { id: "i3", description: "配电房绝缘垫破损", type: "电气", deadline: "2026-05-18", status: "closed" }
+        ]
+    };
+    const STORAGE_KEY = "Dingsheng_Advanced_AllMonths";
+
+    function loadAllRawData() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+            const initObj = { "2026-05": defaultRawData };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(initObj));
+            return initObj;
+        }
+        return JSON.parse(raw);
+    }
+    function saveAllRawData(dataObj) { localStorage.setItem(STORAGE_KEY, JSON.stringify(dataObj)); }
+    function getMonthRawData(month) {
+        const all = loadAllRawData();
+        if (all[month]) return { ...all[month] };
+        // 创建新月份数据模板
+        const newData = JSON.parse(JSON.stringify(defaultRawData));
+        newData.rentedArea = newData.totalRentableArea * 0.75;
+        newData.collectedTotal = newData.receivableTotal * 0.9;
+        newData.issuesList = [];
+        return newData;
+    }
+    function saveMonthRawData(month, rawData) {
+        const all = loadAllRawData();
+        all[month] = { ...rawData, month: month };
+        saveAllRawData(all);
+        renderMonthCalendar();
+    }
+    function deleteMonthRawData(month) {
+        const all = loadAllRawData();
+        if (all[month]) { delete all[month]; saveAllRawData(all); renderMonthCalendar(); }
+    }
+
+    // 派生指标计算函数
+    function calcRentalRate(r) { return (r.rentedArea / r.totalRentableArea) * 100; }
+    function calcVacantArea(r) { return r.totalRentableArea - r.rentedArea; }
+    function calcCollectionRate(r) { return (r.collectedTotal / r.receivableTotal) * 100; }
+    function calcDebtTotal(r) { return r.receivableTotal - r.collectedTotal; }
+    function calcElecLoss(r) { return ((r.totalElecKwh - r.subElecKwh) / r.totalElecKwh) * 100; }
+    function calcWaterLoss(r) { return ((r.totalWaterTon - r.subWaterTon) / r.totalWaterTon) * 100; }
+    function calcHotWaterLoss(r) { return ((r.totalHotWaterTon - r.subHotWaterTon) / r.totalHotWaterTon) * 100; }
+    function calcLoadRate(r) { return (r.maxDemand / r.transformerCapacity) * 100; }
+    function calcCorrectRate(r) { return (r.rectifiedIssues / r.totalIssues) * 100; }
+    function calcElecProfit(r) { return r.sellElecPrice - r.buyElecPrice; }
+    function calcNetCash(r) { return r.collectedTotal - (r.receivableTotal * 0.55 + calcElecLoss(r) * 200); }
+
+    // 全局变量
+    let radarChart = null;
+
+    // ========== 构建分类表单 ==========
+    function buildCategoryForms() {
+        const container = document.getElementById('categoryForms');
+        const categories = [
+            { title: "📦 去化基础数据", fields: [
+                { label: "可租总面积 (㎡)", id: "raw_totalRentableArea", type: "number", default: defaultRawData.totalRentableArea },
+                { label: "已租面积 (㎡)", id: "raw_rentedArea", type: "number", default: defaultRawData.rentedArea },
+                { label: "本月新签面积 (㎡)", id: "raw_newLeaseArea", type: "number", default: defaultRawData.newLeaseArea },
+                { label: "本月退租面积 (㎡)", id: "raw_turnoverArea", type: "number", default: defaultRawData.turnoverArea }
+            ]},
+            { title: "💰 回款财务数据", fields: [
+                { label: "应收合计 (¥)", id: "raw_receivableTotal", type: "number", default: defaultRawData.receivableTotal },
+                { label: "实收合计 (¥)", id: "raw_collectedTotal", type: "number", default: defaultRawData.collectedTotal },
+                { label: "超2月欠款 (¥)", id: "raw_overdueOver2Months", type: "number", default: defaultRawData.overdueOver2Months }
+            ]},
+            { title: "⚡ 水电能耗数据", fields: [
+                { label: "总表用电量 (度)", id: "raw_totalElecKwh", type: "number", default: defaultRawData.totalElecKwh },
+                { label: "分表合计用电量 (度)", id: "raw_subElecKwh", type: "number", default: defaultRawData.subElecKwh },
+                { label: "总用水量 (吨)", id: "raw_totalWaterTon", type: "number", default: defaultRawData.totalWaterTon },
+                { label: "分表合计用水量 (吨)", id: "raw_subWaterTon", type: "number", default: defaultRawData.subWaterTon },
+                { label: "热水总用量 (吨)", id: "raw_totalHotWaterTon", type: "number", default: defaultRawData.totalHotWaterTon },
+                { label: "热水分表合计 (吨)", id: "raw_subHotWaterTon", type: "number", default: defaultRawData.subHotWaterTon },
+                { label: "园区售电单价 (元/度)", id: "raw_sellElecPrice", type: "number", step: "0.01", default: defaultRawData.sellElecPrice },
+                { label: "买入电价 (元/度)", id: "raw_buyElecPrice", type: "number", step: "0.01", default: defaultRawData.buyElecPrice },
+                { label: "变压器容量 (kVA)", id: "raw_transformerCapacity", type: "number", default: defaultRawData.transformerCapacity },
+                { label: "当月最大需量 (kW)", id: "raw_maxDemand", type: "number", default: defaultRawData.maxDemand }
+            ]},
+            { title: "🔧 安全巡检数据", fields: [
+                { label: "总问题数", id: "raw_totalIssues", type: "number", default: defaultRawData.totalIssues },
+                { label: "已整改数", id: "raw_rectifiedIssues", type: "number", default: defaultRawData.rectifiedIssues },
+                { label: "未闭环隐患数 (自动)", id: "raw_openIssues", type: "number", readonly: true, default: defaultRawData.openIssues }
+            ]}
+        ];
+        container.innerHTML = '';
+        categories.forEach(cat => {
+            const section = document.createElement('div');
+            section.className = 'form-section';
+            section.innerHTML = `
+                <div class="form-section-header"><span>${cat.title}</span><i class="fas fa-chevron-down"></i></div>
+                <div class="form-section-body"><div class="form-grid" id="grid-${cat.title.replace(/[^a-z]/gi,'')}"></div></div>
+            `;
+            container.appendChild(section);
+            const bodyDiv = section.querySelector('.form-section-body');
+            const gridDiv = bodyDiv.querySelector('.form-grid');
+            cat.fields.forEach(f => {
+                const fieldDiv = document.createElement('div');
+                fieldDiv.className = 'form-field';
+                const readonlyAttr = f.readonly ? 'readonly' : '';
+                fieldDiv.innerHTML = `<label>${f.label}</label><input type="${f.type}" id="${f.id}" step="${f.step || 'any'}" value="${f.default}" ${readonlyAttr}>`;
+                gridDiv.appendChild(fieldDiv);
+            });
+            // 添加隐患明细表格（专属安全分类内）
+            if (cat.title.includes("安全巡检")) {
+                const issuesTableDiv = document.createElement('div');
+                issuesTableDiv.style.marginTop = '20px';
+                issuesTableDiv.innerHTML = `
+                    <div style="font-weight:600; margin-bottom:8px;">📋 隐患明细列表（支持增删改）</div>
+                    <table class="issues-table" id="issuesTable">
+                        <thead><tr><th>描述</th><th>类型</th><th>整改期限</th><th>状态</th><th>操作</th></tr></thead>
+                        <tbody id="issuesTableBody"></tbody>
+                    </table>
+                    <div style="margin-top:12px;">
+                        <button type="button" id="addIssueBtn" class="small secondary">+ 新增隐患</button>
+                    </div>
+                `;
+                bodyDiv.appendChild(issuesTableDiv);
+            }
+            // 绑定折叠事件
+            const header = section.querySelector('.form-section-header');
+            header.addEventListener('click', () => {
+                section.classList.toggle('open');
+                const icon = header.querySelector('i');
+                icon.classList.toggle('fa-chevron-down');
+                icon.classList.toggle('fa-chevron-up');
+            });
+            section.classList.add('open'); // 默认全部展开
+        });
+        // 绑定动态添加隐患按钮的事件（在数据加载后重新绑定）
+    }
+
+    // 隐患表格渲染
+    let currentIssuesList = [];
+    function renderIssuesTable() {
+        const tbody = document.getElementById('issuesTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        currentIssuesList.forEach((issue, idx) => {
+            const row = tbody.insertRow();
+            row.insertCell(0).innerText = issue.description;
+            row.insertCell(1).innerText = issue.type;
+            row.insertCell(2).innerText = issue.deadline;
+            row.insertCell(3).innerHTML = `<span class="badge" style="background:${issue.status === 'open' ? '#dc2626' : '#10b981'}">${issue.status === 'open' ? '未闭环' : '已闭环'}</span>`;
+            const actionCell = row.insertCell(4);
+            if (issue.status === 'open') {
+                const closeBtn = document.createElement('button');
+                closeBtn.className = 'small success';
+                closeBtn.innerText = '闭环';
+                closeBtn.style.padding = '2px 8px';
+                closeBtn.onclick = () => {
+                    issue.status = 'closed';
+                    // 同步更新 rectifiedIssues 和 openIssues 计数
+                    updateIssuesCounters();
+                    renderIssuesTable();
+                    syncDashboardFromRawData(document.getElementById('monthPicker').value);
+                };
+                actionCell.appendChild(closeBtn);
+            }
+            const delBtn = document.createElement('button');
+            delBtn.className = 'small danger';
+            delBtn.innerText = '删除';
+            delBtn.style.padding = '2px 8px';
+            delBtn.onclick = () => {
+                currentIssuesList.splice(idx, 1);
+                updateIssuesCounters();
+                renderIssuesTable();
+                syncDashboardFromRawData(document.getElementById('monthPicker').value);
+            };
+            actionCell.appendChild(delBtn);
+        });
+    }
+    function updateIssuesCounters() {
+        const openCount = currentIssuesList.filter(i => i.status === 'open').length;
+        const total = currentIssuesList.length;
+        const closedCount = total - openCount;
+        document.getElementById('raw_totalIssues') && (document.getElementById('raw_totalIssues').value = total);
+        document.getElementById('raw_rectifiedIssues') && (document.getElementById('raw_rectifiedIssues').value = closedCount);
+        document.getElementById('raw_openIssues') && (document.getElementById('raw_openIssues').value = openCount);
+    }
+
+    // 从表单收集原始数据（含隐患明细）
+    function collectRawDataFromForm() {
+        const raw = {
+            parkName: document.getElementById('raw_parkName')?.value || "鼎晟园区",
+            totalRentableArea: parseFloat(document.getElementById('raw_totalRentableArea').value),
+            rentedArea: parseFloat(document.getElementById('raw_rentedArea').value),
+            newLeaseArea: parseFloat(document.getElementById('raw_newLeaseArea').value),
+            turnoverArea: parseFloat(document.getElementById('raw_turnoverArea').value),
+            receivableTotal: parseFloat(document.getElementById('raw_receivableTotal').value),
+            collectedTotal: parseFloat(document.getElementById('raw_collectedTotal').value),
+            overdueOver2Months: parseFloat(document.getElementById('raw_overdueOver2Months').value),
+            totalElecKwh: parseFloat(document.getElementById('raw_totalElecKwh').value),
+            subElecKwh: parseFloat(document.getElementById('raw_subElecKwh').value),
+            totalWaterTon: parseFloat(document.getElementById('raw_totalWaterTon').value),
+            subWaterTon: parseFloat(document.getElementById('raw_subWaterTon').value),
+            totalHotWaterTon: parseFloat(document.getElementById('raw_totalHotWaterTon').value),
+            subHotWaterTon: parseFloat(document.getElementById('raw_subHotWaterTon').value),
+            sellElecPrice: parseFloat(document.getElementById('raw_sellElecPrice').value),
+            buyElecPrice: parseFloat(document.getElementById('raw_buyElecPrice').value),
+            transformerCapacity: parseFloat(document.getElementById('raw_transformerCapacity').value),
+            maxDemand: parseFloat(document.getElementById('raw_maxDemand').value),
+            totalIssues: parseInt(document.getElementById('raw_totalIssues').value),
+            rectifiedIssues: parseInt(document.getElementById('raw_rectifiedIssues').value),
+            openIssues: parseInt(document.getElementById('raw_openIssues').value),
+            issuesList: currentIssuesList
+        };
+        return raw;
+    }
+
+    function loadRawDataToForm(month) {
+        const raw = getMonthRawData(month);
+        // 填充普通字段
+        const ids = ['raw_totalRentableArea','raw_rentedArea','raw_newLeaseArea','raw_turnoverArea',
+                     'raw_receivableTotal','raw_collectedTotal','raw_overdueOver2Months',
+                     'raw_totalElecKwh','raw_subElecKwh','raw_totalWaterTon','raw_subWaterTon',
+                     'raw_totalHotWaterTon','raw_subHotWaterTon','raw_sellElecPrice','raw_buyElecPrice',
+                     'raw_transformerCapacity','raw_maxDemand','raw_totalIssues','raw_rectifiedIssues','raw_openIssues'];
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            if (el && raw[id] !== undefined) el.value = raw[id];
+        });
+        // 加载隐患明细
+        currentIssuesList = raw.issuesList ? [...raw.issuesList] : [];
+        renderIssuesTable();
+        updateIssuesCounters();
+        document.getElementById('monthPicker').value = month;
+        syncDashboardFromRawData(month);
+    }
+
+    // 同步看板
+    function syncDashboardFromRawData(month) {
+        const raw = getMonthRawData(month);
+        const rental = calcRentalRate(raw), vacant = calcVacantArea(raw), collection = calcCollectionRate(raw);
+        const debt = calcDebtTotal(raw), elecLoss = calcElecLoss(raw), waterLoss = calcWaterLoss(raw);
+        const hotWaterLoss = calcHotWaterLoss(raw), loadRate = calcLoadRate(raw), correct = calcCorrectRate(raw);
+        const elecProfit = calcElecProfit(raw), netCash = calcNetCash(raw);
+        const openCount = raw.issuesList.filter(i => i.status === 'open').length;
+
+        document.getElementById('parkNameDisplay').innerText = raw.parkName;
+        document.getElementById('monthDisplay').innerText = month;
+        document.getElementById('rentalRateValue').innerText = rental.toFixed(1)+'%';
+        document.getElementById('rentalFill').style.width = rental+'%';
+        document.getElementById('vacantAreaValue').innerText = vacant.toFixed(0)+'㎡';
+        document.getElementById('newLeaseValue').innerText = raw.newLeaseArea+'㎡';
+        document.getElementById('turnoverValue').innerText = raw.turnoverArea+'㎡';
+        document.getElementById('collectionRateValue').innerText = collection.toFixed(1)+'%';
+        document.getElementById('collectionFill').style.width = collection+'%';
+        document.getElementById('receivableValue').innerText = '¥'+raw.receivableTotal.toLocaleString();
+        document.getElementById('collectedValue').innerText = '¥'+raw.collectedTotal.toLocaleString();
+        document.getElementById('debtValue').innerHTML = '¥'+debt.toLocaleString();
+        document.getElementById('overdueValue').innerHTML = '¥'+raw.overdueOver2Months.toLocaleString();
+        document.getElementById('elecLossValue').innerText = elecLoss.toFixed(1)+'%';
+        document.getElementById('elecLossFill').style.width = Math.min(100, (elecLoss/10)*100)+'%';
+        document.getElementById('waterLossValue').innerText = waterLoss.toFixed(1)+'%';
+        document.getElementById('hotWaterLossValue').innerText = hotWaterLoss.toFixed(1)+'%';
+        document.getElementById('loadRateValue').innerText = loadRate.toFixed(1)+'%';
+        document.getElementById('elecProfitValue').innerHTML = (elecProfit>0?`+${elecProfit.toFixed(2)}`:`${elecProfit.toFixed(2)}`)+'元/度';
+        document.getElementById('openIssuesValue').innerText = openCount;
+        document.getElementById('correctRateValue').innerText = correct.toFixed(1)+'%';
+        document.getElementById('correctFill').style.width = correct+'%';
+        document.getElementById('netCash').innerHTML = (netCash>=0?'+¥':' -¥')+Math.abs(netCash).toLocaleString();
+        const rentalOk = rental>=90, collectOk=collection>=95, correctOk=correct>=99.9;
+        let grade = (netCash>0 && rentalOk && collectOk)?'A类 (健康项目)':((netCash>0 || rental>80)?'B类 (需提升)':'C类 (重点突破)');
+        document.getElementById('projectGrade').innerHTML = grade;
+        document.getElementById('rentalStatus').innerHTML = rentalOk?'✅ 达标':`❌ 未达标(${rental.toFixed(1)}%<90%)`;
+        document.getElementById('collectionStatus').innerHTML = collectOk?'✅ 达标':`❌ 未达标(${collection.toFixed(1)}%<95%)`;
+        document.getElementById('correctStatus').innerHTML = correctOk?'✅ 达标':`❌ 未达标(${correct.toFixed(1)}%<100%)`;
+        let advice = !collectOk?'优先催收欠款':(!rentalOk?'加强招商去化':(!correctOk?'加速隐患整改':'运营良好，关注成本'));
+        document.getElementById('actionAdvice').innerHTML = advice;
+        const gradeColor = grade.includes('A')?'#10b981':(grade.includes('B')?'#f59e0b':'#ef4444');
+        document.getElementById('ratingBadge').style.backgroundColor = gradeColor;
+        document.getElementById('ratingBadge').innerHTML = grade;
+        // 隐患预览
+        const previewDiv = document.getElementById('issuePreview');
+        const openIssuesList = raw.issuesList.filter(i=>i.status==='open');
+        previewDiv.innerHTML = openIssuesList.length? `<strong>未闭环明细：</strong><ul>${openIssuesList.map(i=>`<li>${i.description} (${i.type}, 期限:${i.deadline})</li>`).join('')}</ul>`:'✅ 暂无未闭环隐患';
+        // 雷达图
+        if (radarChart) {
+            radarChart.setOption({ series: [{ data: [{ value: [rental, collection, correct, (100 - elecLoss), (100 - waterLoss)], name: raw.parkName }] }] });
+        }
+    }
+
+    // 保存当前表单
+    function saveCurrentRawToMonth() {
+        const month = document.getElementById('monthPicker').value;
+        if (!month) return;
+        let raw = collectRawDataFromForm();
+        raw.openIssues = raw.issuesList.filter(i=>i.status==='open').length;
+        raw.rectifiedIssues = raw.issuesList.filter(i=>i.status==='closed').length;
+        raw.totalIssues = raw.issuesList.length;
+        saveMonthRawData(month, raw);
+        alert(`已保存 ${month} 数据`);
+        renderMonthCalendar();
+        syncDashboardFromRawData(month);
+    }
+
+    // 全年月历
+    function renderMonthCalendar() {
+        const all = loadAllRawData();
+        const months = Object.keys(all).sort();
+        const container = document.getElementById('monthCalendarContainer');
+        container.innerHTML = months.map(m => `<div class="month-card" data-month="${m}"><div><strong>${m}</strong></div><div>出租率 ${calcRentalRate(all[m]).toFixed(1)}%</div><div>回款率 ${calcCollectionRate(all[m]).toFixed(1)}%</div><button class="secondary load-month-btn" data-month="${m}" style="margin-top:6px;">查看详情</button></div>`).join('');
+        document.querySelectorAll('.load-month-btn').forEach(btn => btn.addEventListener('click', (e) => { loadRawDataToForm(btn.getAttribute('data-month')); document.querySelector('.tab-btn[data-tab="dashboard"]').click(); }));
+    }
+
+    function exportCSV() {
+        const all = loadAllRawData();
+        const rows = [["月份","出租率%","回款率%","电损%","水损%","整改率%","净现金流"]];
+        for (let m in all) {
+            const r = all[m];
+            rows.push([m, calcRentalRate(r).toFixed(1), calcCollectionRate(r).toFixed(1), calcElecLoss(r).toFixed(1), calcWaterLoss(r).toFixed(1), calcCorrectRate(r).toFixed(1), calcNetCash(r).toFixed(0)]);
+        }
+        const csv = rows.map(row=>row.join(',')).join('\n');
+        const blob = new Blob(["\uFEFF"+csv], {type:'text/csv'});
+        const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='dingsheng_report.csv'; a.click();
+    }
+    function exportJSON() { const all = loadAllRawData(); const dataStr = JSON.stringify(all, null, 2); const blob = new Blob([dataStr], {type:'application/json'}); const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='dingsheng_data.json'; a.click(); }
+
+    // 初始化
+    function init() {
+        buildCategoryForms();
+        // 补一个隐藏的园区名称字段（放在第一个分类里）
+        const nameField = document.createElement('div'); nameField.className = 'form-field'; nameField.innerHTML = '<label>园区名称</label><input type="text" id="raw_parkName" value="鼎晟·智造产业园">';
+        document.querySelector('#grid-去化基础数据')?.prepend(nameField);
+        loadRawDataToForm("2026-05");
+        renderMonthCalendar();
+        const radarDom = document.getElementById('radarChart');
+        if (radarDom) { radarChart = echarts.init(radarDom); radarChart.setOption({ radar: { indicator: [{name:'出租率',max:100},{name:'回款率',max:100},{name:'整改率',max:100},{name:'电损控制',max:100},{name:'水损控制',max:100}], shape:'circle', center:['50%','50%'], radius:'65%', name:{textStyle:{color:'#cbd5e1'}} }, series:[{type:'radar', areaStyle:{color:'rgba(59,130,246,0.3)'}}] }); }
+        document.getElementById('saveMonthBtn').addEventListener('click', saveCurrentRawToMonth);
+        document.getElementById('loadMonthBtn').addEventListener('click', () => loadRawDataToForm(document.getElementById('monthPicker').value));
+        document.getElementById('deleteMonthBtn').addEventListener('click', () => { if(confirm('删除该月数据？')){ deleteMonthRawData(document.getElementById('monthPicker').value); loadRawDataToForm("2026-05"); } });
+        document.getElementById('downloadAllCSV').addEventListener('click', exportCSV);
+        document.getElementById('downloadAllJSON').addEventListener('click', exportJSON);
+        document.getElementById('addIssueBtn')?.addEventListener('click', () => {
+            const desc = prompt("隐患描述");
+            if(desc) { currentIssuesList.push({ id: Date.now().toString(), description: desc, type: "其他", deadline: new Date().toISOString().slice(0,10), status: "open" }); renderIssuesTable(); updateIssuesCounters(); syncDashboardFromRawData(document.getElementById('monthPicker').value); }
+        });
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active');
+            const id = btn.getAttribute('data-tab');
+            document.getElementById('dashboardTab').classList.toggle('active', id==='dashboard');
+            document.getElementById('backendTab').classList.toggle('active', id==='backend');
+            document.getElementById('calendarTab').classList.toggle('active', id==='calendar');
+            if(id==='dashboard' && radarChart) setTimeout(()=>radarChart.resize(),100);
+        }));
+    }
+    init();
+</script>
+</body>
+</html>
